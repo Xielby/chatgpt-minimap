@@ -5,7 +5,9 @@ const TRArchive=(()=>{
   const skip='[hidden],[aria-hidden="true"],[inert],[data-ab-tools],.sr-only,.hidden,[data-is-reasoning=true],script,style,button,nav,footer,form,textarea,input,select,template,[data-markdown-copy="exclude"],[role=toolbar],[data-testid*="thoughts"],[data-message-author-role=tool],[data-message-author-role=system]';
   function textOf(n,d=0){
     if(d>65)return '';
-    if(n.nodeType===3)return n.data;
+    // HTML indentation between blocks is collapsible whitespace. Four spaces
+    // would otherwise start an indented Markdown code block on restore.
+    if(n.nodeType===3)return /^[ \t\r\n]+$/.test(n.data)&&/[\r\n]/.test(n.data)?' ':n.data;
     if(n.nodeType!==1||n.matches(skip))return '';
     const name=n.localName;
     if(n.matches('.katex-display,.katex,math,[data-math-source],[data-tex],[data-latex],mjx-container')){
@@ -23,8 +25,9 @@ const TRArchive=(()=>{
     if(name==='code')return '`'+n.textContent+'`';
     if(name==='br')return '  \n';
     if(name==='hr')return '\n\n---\n\n';
-    if(name==='img')return '〔'+(n.alt||'图片')+'，见原文〕';
-    if(n.matches('canvas,svg,video,iframe,audio,[data-widget],[data-artifact-id]'))return '〔图形或交互内容见原文〕';
+    // Store media as language-neutral Markdown, without the original URL.
+    if(name==='img')return '!['+(n.alt||'').replace(/[\\[\]]/g,'\\$&').replace(/\s+/g,' ')+']()';
+    if(n.matches('canvas,svg,video,iframe,audio,[data-widget],[data-artifact-id]'))return '![](#minimap-graphic)';
     if(name==='table'){
       const rows=[...n.rows].slice(0,1200).map(tr=>[...tr.cells].map(c=>textOf(c,d+1).trim().replace(/\n/g,' ').replace(/\|/g,'\\|')));
       if(!rows.length)return '';
@@ -87,11 +90,14 @@ const TRArchive=(()=>{
         if(t.type==='inline'){tokens(t.children||[]);continue}
         if(t.type==='turn_formula'){parent.append(formula(t));continue}
         if(t.type==='fence'||t.type==='code_block'){
-          const block=el('pre'),b=el('button','复制代码','code-copy');
+          const block=el('pre'),b=TRI18n.label(el('button','','code-copy'),'copyCode');
           b.type='button';b.dataset.code='';block.append(b,el('code',t.content));parent.append(block);continue;
         }
         if(t.type==='code_inline'){parent.append(el('code',t.content));continue}
-        if(t.type==='image'){parent.append('〔'+(t.content||'图片')+'，见原文〕');continue}
+        if(t.type==='image'){
+          const graphic=t.attrGet('src')==='#minimap-graphic'&&!t.content;
+          parent.append(TRI18n.label(el('span'),graphic?'graphicNote':'imageNote',t.content));continue;
+        }
         if(t.type==='hardbreak'||t.type==='softbreak'){parent.append(el('br'));continue}
         if(t.type==='hr'){parent.append(el('hr'));continue}
         if(t.nesting===-1){if(stack.length>1)stack.pop();continue}
@@ -115,22 +121,25 @@ const TRArchive=(()=>{
   function revive(row,record){
     const frag=document.createDocumentFragment(),a=el('div','','answer');
     a.dataset.turn='assistant';markdown(record.text,a);
-    frag.append(el('div',record.question||row.title,'question'),a);
-    return {ok:true,frag,source:record.imported?'存档':'缓存',text:record.text};
+    const question=el('div',record.question||row.title,'question');
+    if(!question.textContent)TRI18n.label(question,row.imageOnly?'imagePrompt':'attachmentPrompt');
+    frag.append(question,a);
+    return {ok:true,frag,source:record.imported?'archived':'cached',text:record.text};
   }
   function messageText(m){
     if(!m||m.metadata?.is_visually_hidden_from_conversation||m.metadata?.is_user_system_message)return '';
     if(m.content?.content_type&&!['text','multimodal_text'].includes(m.content.content_type))return '';
     const parts=m.content?.parts;
     if(!Array.isArray(parts))return typeof m.content?.text==='string'?m.content.text.trim():'';
-    return parts.map(p=>typeof p==='string'?p:typeof p?.text==='string'?p.text:p?.content_type==='image_asset_pointer'?'〔图片见原文〕':'').filter(Boolean).join('\n').trim();
+    return parts.map(p=>typeof p==='string'?p:typeof p?.text==='string'?p.text:p?.content_type==='image_asset_pointer'&&m.author?.role==='assistant'?'![]()':'').filter(Boolean).join('\n').trim();
   }
+  class ImportError extends Error {}
   function branch(chat){
     const chain=[],seen=new Set(),map=chat.mapping;
     let id=chat.current_node;
-    if(!id||!map)throw new Error('这条存档没有可识别的当前分支。');
+    if(!id||!map)throw new ImportError('noBranch');
     while(id){
-      if(!Object.hasOwn(map,id)||seen.has(id)||seen.size>50000)throw new Error('这条对话的存档结构不完整。');
+      if(!Object.hasOwn(map,id)||seen.has(id)||seen.size>50000)throw new ImportError('incomplete');
       seen.add(id);const node=map[id];chain.push(node);id=node.parent;
     }
     const result=[];
@@ -141,30 +150,31 @@ const TRArchive=(()=>{
       if(role==='user'){
         if(m.metadata?.is_visually_hidden_from_conversation||m.metadata?.is_user_system_message)continue;
         const question=messageText(m),id=m.id||node.id;
-        row=null;if(!question||!id||typeof id!=='string')continue;
-        row={key:'id:'+id,title:question.replace(/\s+/g,' ').slice(0,1600),question:question.slice(0,60000),text:'',imported:true};
+        const imageOnly=!question&&Array.isArray(m.content?.parts)&&m.content.parts.some(p=>p?.content_type==='image_asset_pointer');
+        row=null;if((!question&&!imageOnly)||!id||typeof id!=='string')continue;
+        row={key:'id:'+id,imageOnly,title:question.replace(/\s+/g,' ').slice(0,1600),question:question.slice(0,60000),text:'',imported:true};
         result.push(row);
       }else if(role==='assistant'&&row&&(!m.recipient||m.recipient==='all')&&(!m.channel||m.channel==='final')&&m.status!=='in_progress'){
         const text=messageText(m);if(!text)continue;
         row.text+=(row.text?'\n\n':'')+text;row.rev=m.id||node.id||'';
       }
     }
-    if(!result.length)throw new Error('存档中没有可识别的提问。');
+    if(!result.length)throw new ImportError('noQuestions');
     return result;
   }
   async function importFiles(files,cid){
-    if(!cid)throw new Error('请在已保存的对话中导入。');
+    if(!cid)throw new ImportError('needChat');
     for(const f of files){
-      if(f.size>100*1024*1024)throw new Error('文件大于 100 MB，请选择较小的分卷 JSON。');
-      if(!/\.json$/i.test(f.name))throw new Error('请先解压导出文件，再选择 conversations JSON。');
+      if(f.size>100*1024*1024)throw new ImportError('tooLarge');
+      if(!/\.json$/i.test(f.name))throw new ImportError('unzip');
       let input;
-      try{input=JSON.parse(await f.text())}catch{throw new Error('无法读取该 JSON，请检查导出文件。')}
+      try{input=JSON.parse(await f.text())}catch{throw new ImportError('unreadable')}
       const chats=Array.isArray(input)?input:input?.conversations||[input];
       if(!Array.isArray(chats))continue;
       const match=chats.find(c=>c&&(c.conversation_id===cid||c.id===cid));
       if(match)return branch(match);
     }
-    throw new Error('所选文件里没有当前对话。可以多选其他 JSON 分卷。');
+    throw new ImportError('noMatch');
   }
-  return {capture,revive,importFiles,max};
+  return {capture,revive,importFiles,ImportError,max};
 })();

@@ -11,11 +11,15 @@ const TRHistory=(()=>{
     for(const ch of label)hash=Math.imul(hash^ch.charCodeAt(0),16777619);
     return (hash>>>0).toString(36);
   }
+  // Chapter names come from the chat, independent of the interface language.
+  function matchChapter(text){
+    const match=text?.match(/第\s*[零〇一二三四五六七八九十百千万两0-9]{1,6}\s*章|\bchapter\s+[0-9]{1,6}\b/i)?.[0];
+    return match?.startsWith('第')?match.replace(/\s/g,''):match?.replace(/\s+/g,' ')||'';
+  }
   function chapter(row){
     if(row.chapter)return row.chapter;
-    const match=s=>s?.match(/第\s*[零〇一二三四五六七八九十百千万两0-9]{1,6}\s*章/)?.[0]?.replace(/\s/g,'');
     const heading=row.answers.at(-1)?.querySelector('h1:not(.sr-only),h2:not(.sr-only),h3:not(.sr-only)');
-    return match(row.title)||match(heading?.textContent)||'';
+    return matchChapter(row.title)||matchChapter(heading?.textContent);
   }
   function create(hooks){
     const cid=chatId(), id=cid?partition()+'_'+cid:'';
@@ -27,7 +31,7 @@ const TRHistory=(()=>{
     const eligible=r=>r&&r.key.startsWith('id:');
     function warn(){
       if(warned||!active())return;
-      warned=true;hooks.notice('本机存储空间不足或暂不可用，本页仍可阅读。');
+      warned=true;hooks.notice('storageFull');
     }
     async function rpc(op,params={}){
       const response=await chrome.runtime.sendMessage({type:'tr-history',id,op,...params});
@@ -87,7 +91,7 @@ const TRHistory=(()=>{
     }
     function snapshotMeta(){
       const {rows,positions}=hooks.current();
-      const entries=rows.filter(eligible).map(r=>({key:r.key,title:r.title,serial:r.serial,rev:r.rev||'',chapter:chapter(r),fromBottom:r.fromBottom}));
+      const entries=rows.filter(eligible).map(r=>({key:r.key,title:r.title,imageOnly:r.imageOnly,serial:r.serial,rev:r.rev||'',chapter:chapter(r),fromBottom:r.fromBottom}));
       const set=new Set(entries.map(r=>r.key));
       return {rows:entries,positions:[...positions].filter(([name])=>set.has(name.slice(name.indexOf('|')+1))).slice(-1600)};
     }
@@ -106,10 +110,10 @@ const TRHistory=(()=>{
         const result=await rpc('write',{meta,put:putData,remove,enable,token});
         if(epoch!==version||!active())return;
         if(result.conflict){
-          stopped=true;token='';hooks.notice('另一标签页已更改存储设置，请刷新同步。');hooks.change();return;
+          stopped=true;token='';hooks.notice('otherTab');hooks.change();return;
         }
         token=result.token||'';
-        if(result.trimmed&&!warned){warned=true;hooks.notice('临时空间不足，刷新后仅保留目录。')}
+        if(result.trimmed&&!warned){warned=true;hooks.notice('trimmed')}
         known.clear();for(const k of result.keys||[])if(!drop.has(k))known.add(k);
         hooks.change();
       }).catch(()=>{signature='';warn()});
@@ -157,7 +161,7 @@ const TRHistory=(()=>{
       if(!active())return;
       if(token){
         for(const row of hooks.current().rows)if(row.user)capture(row);
-        hooks.notice('已开启本机记忆，仅保存这条对话。');
+        hooks.notice('enabled');
       }
     }
     async function erase(){
@@ -168,7 +172,7 @@ const TRHistory=(()=>{
         if(!blocked){await queue;await rpc('clear')}
         token='';
         if(active())hooks.cleared();
-      }catch{if(active())hooks.notice('删除本机记录失败，可重新尝试。')}
+      }catch{if(active())hooks.notice('eraseFailed')}
     }
     function close(){
       if(closed)return;
@@ -179,5 +183,5 @@ const TRHistory=(()=>{
     return {cid,start,get,put,has,load,capture,schedule,invalidate,close,enable,erase,flush,
       state:()=>({ready,blocked,stopped,remembered:!!token})};
   }
-  return {create,chatId,chapter};
+  return {create,chatId,chapter,matchChapter};
 })();

@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const {t}=TRI18n;
   const model=TRModel, content=TRContent, ui=TRView.create(), el=content.build;
   const old=document.getElementById('tr-reading-root');
   if (old) { old.dispatchEvent(new Event('tr-dispose'));old.remove(); }
@@ -31,7 +32,7 @@
     removeCache(row.key);
     const size=data.frag.textContent.length*2+data.frag.querySelectorAll('*').length*260;
     if (size>costLimit/2)return;
-    rendered.set(row.key,{...data,title:row.title,rev:row.rev||'',size});
+    rendered.set(row.key,{...data,language:TRI18n.language,title:row.title,rev:row.rev||'',size});
     cost+=size;
     while (cost>costLimit||rendered.size>72)removeCache(rendered.keys().next().value);
   }
@@ -164,7 +165,7 @@
   function setNav(next,persist=false){
     ui.hide();list=next;ui.app.classList.toggle('list',list);
     ui.toggle.replaceChildren(TRView.icon(list?'collapse':'expand'));
-    ui.toggle.setAttribute('aria-label',list?'收起为短线':'展开问题列表');
+    ui.toggle.setAttribute('aria-label',t(list?'collapse':'expand'));
     ui.toggle.setAttribute('aria-expanded',String(list));
     if(persist)chrome.storage.local.set({list}).catch(()=>{});
     closeMenu();filter();layout();reveal(mode==='chat'?current:mode==='pair'?secondary:primary);
@@ -173,12 +174,12 @@
     const selected=mode==='chat'?current:primary;
     for(const [key,b] of buttons){
       const on=key===selected||mode==='pair'&&key===secondary;
-      const side=mode==='pair'&&on?(key===primary?(actual?'上':'左'):(actual?'下':'右')):
-        b.classList.contains('unavailable')?(Number.isFinite(map.get(key)?.fromBottom)||document.getElementById(anchors.get(key)||'')?'定位':'仅标题'):'';
+      const side=mode==='pair'&&on?(key===primary?(t(actual?'top':'left')):(t(actual?'bottom':'right'))):
+        b.classList.contains('unavailable')?(Number.isFinite(map.get(key)?.fromBottom)||document.getElementById(anchors.get(key)||'')?t('locate'):t('titleOnly')):'';
       if(b.getAttribute('aria-pressed')!==String(on))b.setAttribute('aria-pressed',String(on));
       if(b.lastChild.textContent!==side)b.lastChild.textContent=side;
     }
-    ui.swap.setAttribute('aria-label',actual?'交换上下两条':'交换左右两栏');
+    ui.swap.setAttribute('aria-label',t(actual?'swapVertical':'swap'));
   }
   function closeMenu(){
     ui.prefs.hidden=ui.confirm.hidden=ui.sheet.hidden=true;
@@ -188,15 +189,14 @@
     const {ready,blocked,stopped,remembered}=shelf();
     ui.remember.setAttribute('aria-pressed',String(remembered));
     ui.remember.disabled=blocked||!ready;
-    ui.remember.lastChild.textContent=remembered?'已在本机记住此对话':'在本机记住此对话';
-    ui.remember.setAttribute('aria-label',remembered?'关闭本机记忆并清除缓存':'在本机记住此对话');
-    ui.detail.textContent=blocked?'当前页面仅支持临时阅读。':remembered?'已将目录与可用的文字正文保存在本机。再次点按可关闭并清除。':
-      stopped?'已清除。当前页面不再写入，刷新后恢复临时记忆。':'默认暂存于当前标签页。开启后，目录、文字正文和阅读位置会保留在本机，直到手动清除。';
+    ui.remember.lastChild.textContent=t(remembered?'remembered':'remember');
+    ui.remember.setAttribute('aria-label',t(remembered?'forget':'remember'));
+    ui.detail.textContent=t(blocked?'blocked':remembered?'savedDetail':stopped?'stopped':'temporaryDetail');
     ui.chapters.setAttribute('aria-pressed',String(grouped));
     ui.earlier.disabled=!scrollBox;
     ui.importer.disabled=!book?.cid;
     const only=rows.filter(r=>!r.user&&!available(r.key)).length;
-    ui.summary.textContent=only?only+' 条仅标题':remembered?'已在本机记住':blocked||stopped?'仅本页':'本次暂存';
+    ui.summary.textContent=only?t('titlesOnly',only):t(remembered?'local':blocked||stopped?'page':'session');
     for(const row of rows)if(!row.user)buttons.get(row.key)?.classList.toggle('unavailable',!available(row.key));
     labels();
   }
@@ -214,7 +214,7 @@
         if(!b.hidden)found++;
       }
     }
-    ui.count.textContent=term?found+' / '+rows.length:'已收录 '+rows.length+' 条';
+    ui.count.textContent=term?found+' / '+rows.length:t('count',rows.length);
     ui.empty.hidden=!term||!!found;
   }
   function mergeArchive(records){
@@ -253,7 +253,7 @@
       cleared(){
         mode='chat';anchors.clear();positions.clear();rendered.clear();cost=0;
         rows=rows.filter(r=>r.user?.isConnected);map=new Map(rows.map(r=>[r.key,r]));
-        closeMenu();ui.search.value='';directory();draw();ui.say('已清除本对话缓存，原对话保持不变。');
+        closeMenu();ui.search.value='';directory();draw();ui.say('cleared');
       }
     });
     book.start();
@@ -276,17 +276,18 @@
         }
         lastChapter=name;
       }
+      const title=model.displayTitle(row);
       let b=buttons.get(row.key);
       if(!b){
-        b=TRView.btn('entry',null,row.title);b.dataset.key=row.key;
+        b=TRView.btn('entry',null,title);b.dataset.key=row.key;
         b.append(el('span','','dash'),el('span','','num words'),el('span','','label words'),el('span','','side words'));
       }
       const no=String(i+1).padStart(2,'0');
       if(b.children[1].textContent!==no)b.children[1].textContent=no;
-      if(b.children[2].textContent!==row.title){
-        b.children[2].textContent=row.title;b.setAttribute('aria-label',row.title);
+      if(b.children[2].textContent!==title){
+        b.children[2].textContent=title;b.setAttribute('aria-label',title);
       }
-      b.searchText=norm(row.title+' '+name);
+      b.searchText=norm(title+' '+name);
       b.classList.toggle('past',!row.user);
       b.classList.toggle('unavailable',!row.user&&!available(row.key));
       order.set(row.key,b);
@@ -301,7 +302,7 @@
     for(const [k,b] of buttons)if(!order.has(k))b.remove();
     nodes.forEach((node,i)=>{if(ui.nav.children[i]!==node)ui.nav.insertBefore(node,ui.nav.children[i]||null)});
     buttons=order;
-    ui.count.title='已收录的问题数量，可能未包括全部历史';filter();controls();
+    filter();controls();
   }
   function supplement(){
     const show=ui.sheet.hidden;
@@ -312,8 +313,7 @@
     if(found.length){mergeArchive(found);directory();draw();book?.schedule()}
     const added=rows.length-start;
     if(added>0){ui.search.value='';filter();ui.nav.scrollTop=0}
-    ui.info.textContent=(added>0?'从网页目录新增 '+added+' 条标题。':'网页目录没有更多可识别的标题。')+
-      '可向前查看一段，或选择本机导出文件，只导入当前对话。';
+    ui.explain('supplement',added);
     ui.sheet.hidden=false;ui.fill.setAttribute('aria-expanded','true');
   }
   function moveOriginal(top){
@@ -329,17 +329,17 @@
     const pos=before+rect(first.user).top-topEdge;
     // One explicit user action, one jump. No background crawling or fetch.
     const target=Math.max(0,Math.min(pos,before)-Math.max(200,sc.clientHeight*.8));
-    if(before<2){ui.say('已到当前网页顶部。若仍有缺口，可导入对话 JSON。');return}
+    if(before<2){ui.say('atTop');return}
     const start=rows.length;
     const keep=book;
     moveOriginal(target);
-    ui.info.textContent='正在等待网页显示更早的问答…';
+    ui.explain('loading');
     clearTimeout(locationTimer);
     locationTimer=setTimeout(()=>{
       if(keep!==book)return;
       scan();
       const added=rows.length-start;
-      ui.info.textContent=added>0?'已新增 '+added+' 条。可继续向前，或直接点选问题。':'这一段未发现新提问。可继续向前，或导入导出的 JSON 文件。';
+      ui.explain(added>0?'added':'noneAdded',added);
     },900);
   }
   function locate(row,original=false){
@@ -352,13 +352,13 @@
     }else{
       if(!list)setNav(true);
       if(ui.sheet.hidden)supplement();
-      ui.info.textContent='这条提问只有标题。可向前查看，或导入存档补充正文。';
+      ui.explain('onlyTitle');
       return;
     }
     pendingMove={key:row.key,original,mode};
     clearTimeout(locationTimer);locationTimer=setTimeout(()=>{
       if(!pendingMove)return;
-      pendingMove=null;ui.say('未能定位这条原文，试试「补齐目录」。');
+      pendingMove=null;ui.say('locateFailed');
     },2300);
   }
   function backTo(key){
@@ -382,11 +382,11 @@
     if(!row)return;
     const posKey=mode+'|'+row.key;
     const pinned=pane===ui.slots[0];
-    const caption='第 '+(row.index+1)+' 轮';
+    const caption=t('turn',row.index+1);
     pane.index.replaceChildren();
     if(mode==='pair')pane.index.append(TRView.icon(pinned?'pin':'pair'));
-    pane.index.append(caption+(mode==='pair'?(pinned?' · 已固定':' · 对照'):''));
-    pane.scroll.setAttribute('aria-label',caption+' '+row.title);
+    pane.index.append(caption+(mode==='pair'?' · '+t(pinned?'pinned':'comparing'):''));
+    pane.scroll.setAttribute('aria-label',caption+' '+model.displayTitle(row));
     const liveNow=!!row.user?.isConnected;
     pane.home.disabled=!liveNow&&!Number.isFinite(row.fromBottom)&&!anchors.has(row.key);
     if(pane.key!==posKey||replace){
@@ -403,19 +403,26 @@
       }
       pane.text=data?.text||null;pane.copy.hidden=!pane.text;
       if(!data){
-        pane.body.replaceChildren(el('div',row.title,'question'));
-      }else pane.body.replaceChildren(data.frag.cloneNode(true));
+        const question=el('div',row.title,'question');
+        if(!row.title)TRI18n.label(question,row.imageOnly?'imagePrompt':'attachmentPrompt');
+        pane.body.replaceChildren(question);
+      }else{
+        const frag=data.frag.cloneNode(true);
+        if(data.language&&data.language!==TRI18n.language)TRI18n.refresh(frag);
+        pane.body.replaceChildren(frag);
+      }
       if(!data?.ok && book?.has(row.key)&&!book.get(row.key)){
-        const pending=el('div','正在打开本机记录…','absent');pane.body.append(pending);
+        const pending=TRI18n.label(el('div','','absent'),'opening');pane.body.append(pending);
         const ticket=pane.ticket={};
         book.load(row).then(record=>{
           if(ticket!==pane.ticket||pane.key!==posKey||!map.has(row.key))return;
           if(record){pane.key=null;drawPane(pane,map.get(row.key))}
-          else pending.textContent='正文未保留，请用「补齐目录」重新定位。';
+          else TRI18n.label(pending,'missing');
         });
       }else if(!data?.ok) {
-        const missing=el('div',liveNow?'正在等待这轮回答显示。':'仅有标题，可用「补齐目录」查找原文。','absent');
-        const retry=el('button',row.user?'查看原文':'返回原对话加载历史');retry.type='button';retry.dataset.source='';
+        const missing=el('div','','absent');
+        missing.append(TRI18n.label(el('span'),liveNow?'waiting':'missingTitle'));
+        const retry=TRI18n.label(el('button'),row.user?'viewOriginal':'returnToLoad');retry.type='button';retry.dataset.source='';
         missing.append(retry);pane.body.append(missing);
       }
       pane.key=posKey;
@@ -423,13 +430,13 @@
     }
     content.lend(row,pane.tools,()=>backTo(row.key));
     if(!liveNow){
-      pane.index.append(rendered.get(row.key)?.source==='存档'?' · 存档':available(row.key)?' · 缓存':' · 仅标题');
+      pane.index.append(' · '+t(rendered.get(row.key)?.source==='archived'?'archived':available(row.key)?'cached':'titleOnly'));
       if(!pane.text&&book?.get(row.key))pane.text=book.get(row.key).text;
       pane.copy.hidden=!pane.text;
     }else pane.copy.hidden=true;
   }
-  function draw(){
-    ui.hide();ui.status.hidden=true;
+  function draw(keepStatus=false){
+    ui.hide();if(!keepStatus)ui.status.hidden=true;
     ui.app.hidden=off||!rows.length;
     if(ui.app.hidden)return;
     if(!map.has(primary))primary=map.has(current)?current:rows.at(-1).key;
@@ -442,11 +449,11 @@
     if(mode==='pair'&&!secondary)mode='one';
     ui.app.classList.toggle('reading',mode!=='chat');ui.app.classList.toggle('pair',mode==='pair');
     ui.stage.hidden=mode==='chat';ui.slots[1].root.hidden=ui.swap.hidden=mode!=='pair';
-    for(const [name,b,label] of [['one',ui.one,'单条阅读'],['pair',ui.pair,'双栏对照']]){
+    for(const [name,b,exit] of [['one',ui.one,'exitOne'],['pair',ui.pair,'exitPair']]){
       b.setAttribute('aria-pressed',String(mode===name));
-      b.setAttribute('aria-label',mode===name?'关闭'+label+'，返回原对话':label);
+      b.setAttribute('aria-label',t(mode===name?exit:name));
     }
-    if(rows.length<2)ui.pair.setAttribute('aria-label','双栏对照需要至少两轮问答');
+    if(rows.length<2)ui.pair.setAttribute('aria-label',t('needTwo'));
     const selected=mode==='chat'?[]:mode==='one'?[primary]:[primary,secondary];
     // Release both sides before exchanging them, so neither can borrow a toolbar twice.
     ui.slots.forEach((p,i)=>{
@@ -459,7 +466,7 @@
   function switchMode(next){
     if(!rows.length)return;
     closeMenu();pendingMove=null;
-    if(next==='pair'&&rows.length<2){ui.say('双栏对照需要两轮问答，请先在原对话中加载更多内容。');return;}
+    if(next==='pair'&&rows.length<2){ui.say('loadTwo');return;}
     save();
     if(mode==='chat'){updateActive();primary=current||rows.at(-1).key;secondary='';}
     mode=mode===next?'chat':next;
@@ -625,9 +632,9 @@
       if(k){
         const row=map.get(k);
         if(row?.user?.contains(node)){
-          const title=model.title(row.user);
-          if(row.title!==title){
-            row.title=title;row.chapter='';book?.invalidate(k);removeCache(k);directory();
+          const {title,imageOnly}=model.title(row.user);
+          if(row.title!==title||row.imageOnly!==imageOnly){
+            row.title=title;row.imageOnly=imageOnly;row.chapter='';book?.invalidate(k);removeCache(k);directory();
           }
         }
         changedText.add(k);
@@ -658,7 +665,7 @@
     const row=map.get(btn.dataset.key);
     if(row){
       const label=btn.children[2];
-      const message=!row.user?row.title+(available(row.key)?'（可从缓存阅读）':'（仅有标题，尝试定位原文）'):row.title;
+      const message=model.displayTitle(row)+(row.user?'':t(available(row.key)?'cachedHint':'titleHint'));
       if(!list||label.scrollHeight>label.clientHeight+1||!row.user)ui.hint(btn,message,false);
       else ui.hide();
     }else if(btn.getAttribute('aria-label'))ui.hint(btn,btn.getAttribute('aria-label'),list||!ui.aside.contains(btn));
@@ -723,25 +730,25 @@
     const input=el('input');input.type='file';input.accept='.json,application/json';input.multiple=true;
     input.addEventListener('change',async()=>{
       if(!input.files.length||book!==active)return;
-      ui.info.textContent='正在本机查找当前对话…';
+      ui.explain('importing');
       try{
         const records=await TRArchive.importFiles(input.files,active.cid);
         if(book!==active||location.pathname!==pageKey)return;
         const connected=rows.filter(r=>r.user?.isConnected&&r.key.startsWith('id:'));
         const ids=new Set(records.map(r=>r.key));
         if(connected.length&&!connected.some(r=>ids.has(r.key)))
-          throw new Error('存档和当前页面没有相同的提问 ID，无法安全合并分支。');
+          throw new TRArchive.ImportError('noOverlap');
         const lastCommon=records.findLastIndex(r=>map.has(r.key));
         const collision=records.findIndex(r=>{
           const current=map.get(r.key);
           return current?.user&&current.rev&&r.rev&&current.rev!==r.rev&&current.rev.length>24;
         });
         const usable=collision>=0?records.slice(0,collision+1):records;
-        if(!usable.length||lastCommon<0)throw new Error('当前分支与存档有差异，请用更新的存档。');
+        if(!usable.length||lastCommon<0)throw new TRArchive.ImportError('newArchive');
         const n=rows.length;
         const material=usable.map(r=>{
           const orig=map.get(r.key);
-          return orig||{...model.stub(r),chapter:r.text.match(/^#{1,3}\s*(第[零〇一二三四五六七八九十百千万两0-9]+章)/m)?.[1]||''};
+          return orig||{...model.stub(r),chapter:TRHistory.matchChapter(r.title)||TRHistory.matchChapter(r.text.match(/^#{1,3}[ \t]+(.+)$/m)?.[1])};
         });
         mergeArchive(material);
         let count=0;
@@ -753,11 +760,33 @@
         }
         ui.search.value='';closeMenu();directory();draw();book.schedule();
         ui.nav.scrollTop=0;
-        ui.say('新增 '+(rows.length-n)+' 条提问，导入 '+count+' 条正文。'+(shelf().remembered?'':'可在目录设置中开启本机记忆。'));
-      }catch(err){if(active===book)ui.info.textContent=err.message||'导入失败，请检查文件。'}
+        ui.say('imported',rows.length-n,count,shelf().remembered);
+      }catch(err){if(active===book)ui.explain(err instanceof TRArchive.ImportError?err.message:'importFailed')}
       finally{input.value=''}
     },{once:true});
     input.click();
+  });
+  // A locale change touches the controls and generated labels only. Keep the
+  // active turns, search query, pane DOM and Answer Bridge loans in place.
+  function applyLanguage(language){
+    if(!TRI18n.set(language))return;
+    ui.localize();
+    if(!rows.length)return;
+    const top=ui.nav.scrollTop;
+    for(const pane of ui.slots)if(pane.key)TRI18n.refresh(pane.body);
+    directory();draw(true);
+    ui.nav.scrollTop=top;
+  }
+  function preferenceChanged(changes,area){
+    if(area==='local'&&changes.minimapLanguage)applyLanguage(changes.minimapLanguage.newValue);
+  }
+  chrome.storage.onChanged.addListener(preferenceChanged);
+  on(life.signal,'abort',()=>chrome.storage.onChanged.removeListener(preferenceChanged));
+  on(ui.language,'click',e=>{
+    if(!e.isTrusted)return;
+    const next=TRI18n.language==='zh'?'en':'zh';
+    applyLanguage(next);
+    chrome.storage.local.set({minimapLanguage:next}).catch(()=>ui.say('unsavedLanguage'));
   });
   on(ui.toggle,'click',()=>setNav(!list,true));
   on(ui.one,'click',()=>switchMode('one'));
@@ -771,16 +800,16 @@
     },{passive:true});
     on(p.copy,'click',async e=>{
       if(!p.text||!e.isTrusted)return;
-      try{await navigator.clipboard.writeText(p.text);ui.say('已复制正文 Markdown')}
-      catch{ui.say('未能写入剪贴板，请手动选择正文。')}
+      try{await navigator.clipboard.writeText(p.text);ui.say('copiedMarkdown')}
+      catch{ui.say('copyTextFailed')}
     });
     on(p.body,'click',async e=>{
       const b=e.target.closest('button');
       if(!b||!e.isTrusted)return;
       if(b.hasAttribute('data-source'))back();
       else if(b.hasAttribute('data-code')){
-        try {await navigator.clipboard.writeText(b.parentElement.querySelector('code').textContent);ui.say('已复制代码');}
-        catch {ui.say('浏览器未允许写入剪贴板，请选中代码后复制。');}
+        try {await navigator.clipboard.writeText(b.parentElement.querySelector('code').textContent);ui.say('copiedCode');}
+        catch {ui.say('copyCodeFailed');}
       }
     });
   });
@@ -820,10 +849,11 @@
     if(location.pathname!==pageKey)route();
     else if(!off && !document.hidden && scope && !scope.isConnected)later(30);
   },1250);
-  chrome.storage.local.get(['list','grouped']).then(prefs=>{
+  chrome.storage.local.get(['list','grouped','minimapLanguage']).catch(()=>({})).then(prefs=>{
+    if(life.signal.aborted)return;
     grouped=prefs.grouped!==false;
-    if(rows.length)directory();
+    applyLanguage(prefs.minimapLanguage);
     if(prefs.list===true)setNav(true);
-  }).catch(()=>{});
-  scan();
+    scan();
+  });
 })();

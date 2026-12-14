@@ -37,7 +37,11 @@ const TRModel = (() => {
       if (!text.parentElement.closest('button,svg,style,script,.sr-only,[hidden],[aria-hidden=true],[data-ab-tools],.katex-html')) total += text.nodeValue;
     }
     const label = total.replace(/\s+/g,' ').trim();
-    return label.slice(0,1600) || scope.querySelector('img[alt]')?.alt || (scope.querySelector('img') ? '图片提问' : '附件或语音提问');
+    const title=label.slice(0,1600) || scope.querySelector('img[alt]')?.alt || '';
+    return {title, imageOnly:!title&&!!scope.querySelector('img')};
+  }
+  function displayTitle(row) {
+    return row.title || TRI18n.t(row.imageOnly?'imagePrompt':'attachmentPrompt');
   }
   function main() {
     const candidate = document.querySelector('main :is(' + markers + ')') || document.querySelector(markers);
@@ -94,7 +98,7 @@ const TRModel = (() => {
         const old = previous.get(key);
         const placeholder=element.closest('[data-virtualized-turn]');
         const index=placeholder?.getAttribute('data-index')??placeholder?.getAttribute('aria-posinset');
-        row = {key, serial, user:element, answers:[], title:old?.user===element ? old.title : title(element),
+        row = {key, serial, user:element, answers:[], ...(old?.user===element ? {title:old.title,imageOnly:old.imageOnly} : title(element)),
           rank:index!=null&&/^\d+$/.test(index)?Number(index):null, rev:''};
         rows.push(row);
       } else if (role==='assistant' && row) {
@@ -118,9 +122,9 @@ const TRModel = (() => {
     return document.scrollingElement;
   }
   function same(a,b) {
-    return a?.user===b.user && a.title===b.title && a.rev===b.rev && a.answers.length===b.answers.length && b.answers.every((node,i)=>a.answers[i]===node);
+    return a?.user===b.user && a.title===b.title && a.imageOnly===b.imageOnly && a.rev===b.rev && a.answers.length===b.answers.length && b.answers.every((node,i)=>a.answers[i]===node);
   }
-  function stub({key,title,serial,rank,rev,chapter,fromBottom}) {return {key,title,serial,rank,rev,chapter,fromBottom,user:null,answers:[]};}
+  function stub({key,title,imageOnly,serial,rank,rev,chapter,fromBottom}) {return {key,title,imageOnly,serial,rank,rev,chapter,fromBottom,user:null,answers:[]};}
 
   // An absent node usually means virtualization. Merge around shared IDs,
   // retaining the other window even after jumps larger than one viewport.
@@ -193,5 +197,5 @@ const TRModel = (() => {
     }
     return [...found.values()];
   }
-  return {main,read,title,markers,headings,skip,scrollBox,same,merge,stub,navigation};
+  return {main,read,title,displayTitle,markers,headings,skip,scrollBox,same,merge,stub,navigation};
 })();

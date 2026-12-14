@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "ChatGPT Minimap",
-  "description": "Navigate long ChatGPT conversations. Search questions, focus on a single answer, or compare two answers side by side.",
-  "version": "0.2.0",
+  "description": "Search, focus and compare answers in long ChatGPT chats. English / 中文可切换，支持提问搜索、单条阅读和双栏对照。",
+  "version": "0.3.0",
   "minimum_chrome_version": "120",
   "icons": {
     "16": "icon16.png",
@@ -14,7 +14,7 @@
     "storage"
   ],
   "action": {
-    "default_title": "ChatGPT Minimap · 显示或隐藏问答目录"
+    "default_title": "ChatGPT Minimap"
   },
   "background": {
     "service_worker": "action.js"
@@ -27,6 +27,7 @@
       "js": [
         "katex.min.js",
         "markdown-it.min.js",
+        "i18n.js",
         "model.js",
         "content.js",
         "archive.js",

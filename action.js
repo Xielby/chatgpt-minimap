@@ -1,4 +1,15 @@
 'use strict';
+importScripts('i18n.js');
+
+function updateTitle(language) {
+  TRI18n.set(language);
+  chrome.action.setTitle({title:'ChatGPT Minimap · '+TRI18n.t('toolbar')}).catch(()=>{});
+}
+chrome.storage.onChanged.addListener((changes, area)=>{
+  if(area==='local' && changes.minimapLanguage)updateTitle(changes.minimapLanguage.newValue);
+});
+chrome.storage.local.get('minimapLanguage').then(p=>updateTitle(p.minimapLanguage)).catch(()=>updateTitle());
+
 chrome.action.onClicked.addListener(tab => {
   if (tab.id != null) chrome.tabs.sendMessage(tab.id, {type: 'turn-reader-toggle'}).catch(() => {});
 });

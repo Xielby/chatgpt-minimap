@@ -52,7 +52,7 @@ const TRContent = (() => {
     return out;
   }
   function reference(n) {
-    const btn=build('button', (n.title||n.getAttribute('aria-label')||'交互内容').slice(0,70)+' · 回原文查看','widget');
+    const btn=TRI18n.label(build('button','','widget'),'widget',(n.title||n.getAttribute('aria-label')||'').slice(0,70));
     btn.type='button';btn.dataset.source='';return btn;
   }
   function project(n,depth=0) {
@@ -64,7 +64,7 @@ const TRContent = (() => {
     if(n.localName==='svg')return n.closest('button')||n.matches('[aria-hidden=true]')?'':graphic(n);
     if(n.localName==='img'){
       const url = n.currentSrc||n.src||'';
-      if(!n.complete || !n.naturalWidth || !/^(blob:|data:image\/|https:)/i.test(url))return build('span',n.alt||'图片在原文中','img-label');
+      if(!n.complete || !n.naturalWidth || !/^(blob:|data:image\/|https:)/i.test(url))return n.alt?build('span',n.alt,'img-label'):TRI18n.label(build('span','','img-label'),'imageOriginal');
       const img=build('img');
       img.alt=n.alt||'';img.referrerPolicy='no-referrer';img.loading='lazy';img.decoding='async';img.src=url;
       return img;
@@ -72,7 +72,7 @@ const TRContent = (() => {
     if(n.localName==='pre'){
       const el=build('pre'), src=n.querySelector('code');
       const code=build('code',src?.textContent||Array.from(n.childNodes).filter(x=>!x.matches?.('button')).map(x=>x.textContent).join(''));
-      const btn=build('button','复制代码','code-copy');btn.type='button';btn.dataset.code='';
+      const btn=TRI18n.label(build('button','','code-copy'),'copyCode');btn.type='button';btn.dataset.code='';
       el.append(btn,code);return el;
     }
     const el=build(tags.has(n.localName)?n.localName:'div');
@@ -99,7 +99,10 @@ const TRContent = (() => {
     const question=build('div','','question');
     const src=row.user.querySelector('[data-message-author-role=user]')||row.user;
     question.append(project(src));
-    if(!question.textContent.trim()&&!question.querySelector('img'))question.textContent=row.title;
+    if(!question.textContent.trim()&&!question.querySelector('img')){
+      if(row.title)question.textContent=row.title;
+      else TRI18n.label(question,row.imageOnly?'imagePrompt':'attachmentPrompt');
+    }
     frag.append(question);
     let ok=false;
     for(const answer of row.answers){

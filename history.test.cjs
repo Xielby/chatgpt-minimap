@@ -13,7 +13,7 @@ function turn(i){
     <div data-response-body="a${i}"><div class="markdown"><h2>答案 ${i}</h2>
     <p>READ-${i}-ONLY</p><span data-math-source="z^{${i}}">eq</span><pre><code>line${i}</code></pre>
     <table><tr><th>名称</th><th>序号</th></tr><tr><td>例题</td><td>${i}</td></tr></table>
-    <p aria-hidden="true">SKIP-ME</p>${'<p>等式两侧作相同变换。</p>'.repeat(30)}</div></div></div></div>
+    <div data-widget></div><p aria-hidden="true">SKIP-ME</p>${'<p>等式两侧作相同变换。</p>'.repeat(30)}</div></div></div></div>
    </div>
   </div></div></div>`;
 }
@@ -36,7 +36,7 @@ function archiveDoc(){
  return [{id:'other',current_node:'none',mapping:{none:{message:{author:{role:'user'},content:{parts:['PRIVATE OTHER']}}}}},{conversation_id:'alpha',current_node:p,mapping}];
 }
 (async()=>{
-const ctx=await chromium.launchPersistentContext('',{channel:'chromium',headless:true,viewport:{width:1540,height:904},args:['--disable-extensions-except='+actual,'--load-extension='+actual,'--disable-background-networking','--disable-sync']});
+const ctx=await chromium.launchPersistentContext('',{locale:'zh-CN',channel:'chromium',headless:true,viewport:{width:1540,height:904},args:['--disable-extensions-except='+actual,'--load-extension='+actual,'--disable-background-networking','--disable-sync']});
 const errors=[],requests=[];
 ctx.on('page',p=>p.on('pageerror',e=>errors.push(e.message)));
 await ctx.route(/^https?:/,r=>{
@@ -59,7 +59,7 @@ const show=async(ids,scroll)=>{
  await p.evaluate(({html,scroll})=>{document.querySelector('#history').innerHTML=html;document.querySelector('#thread').scrollTop=scroll},{html:template(ids),scroll});
  await wait(690);
 };
-const open=async()=>{await p.goto('https://chatgpt.com/g/myproject/c/alpha');await wait(800);if(!await scope('.app.list').count())await click('.title button')};
+const open=async()=>{await p.goto('https://chatgpt.com/g/myproject/c/alpha');await wait(800);if(!await scope('.app.list').count())await click('.title .icon')};
 try{
  await open();assert.equal(await scope('.summary').textContent(),'本次暂存');await count(3);
  await show([6,7,8],4300);await count(5);
@@ -84,6 +84,13 @@ try{
  await click('.mode:last-child');await select(9);
  assert((await scope('.pane').first().textContent()).includes('READ-2-ONLY'));
  assert((await scope('.pane').last().textContent()).includes('READ-9-ONLY'));
+ await click('.language');
+ assert.match(await scope('.pane .index').first().textContent(),/Pinned · Cached/);
+ assert.equal(await scope('.pane .code-copy').first().textContent(),'Copy code');
+ assert.match(await scope('.pane .answer').first().textContent(),/View graphic or interactive content in chat/);
+ assert.equal(await scope('.tools-extra:visible').first().textContent(),'Copy text');
+ await click('.language');
+ assert.equal(await scope('.pane .code-copy').first().textContent(),'复制代码');
  await snap('history-pair');
  await click('.mode:last-child');
  await click('.settings');await snap('memory');await click('.sheet button[aria-label="在本机记住此对话"]');
@@ -111,6 +118,10 @@ try{
  assert(!(await scope('nav').textContent()).includes('PRIVATE OTHER'));
  await click('.mode:last-child');await select(2);
  assert(!(await scope('.stage').textContent()).includes('OTHER BRANCH'));
+ await click('.language');
+ assert.match(await scope('.pane .index').first().textContent(),/Pinned · Imported/);
+ assert.match(await scope('.pane .answer').first().textContent(),/photo · View in chat/);
+ await click('.language');
  await snap('imported');
  assert.equal(await p.locator('#prompt-textarea').textContent(),'DRAFT');
  await p.reload();await count(10);await select(1);await scope('.answer').getByText(/LOCAL-1/).first().waitFor({timeout:2200});

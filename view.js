@@ -99,7 +99,14 @@ nav::-webkit-scrollbar{display:none}
 .app.list:not(.small) .tip.status{left:calc((100% - var(--rw)) / 2);max-width:calc(95% - var(--rw))}
 .app.small.list .tip.status{top:auto;bottom:22px}
 .app.list{--list:clamp(253px,16vw,306px)}
-.list .title{height:42px;padding-left:8px;gap:7px}
+.list .title{height:42px;padding-left:8px;gap:5px}
+.title .language{margin-left:auto;min-width:32px;height:28px;padding:0 5px;font-size:12px;font-weight:550;color:var(--dim);border:1px solid var(--line);border-radius:8px}
+.list .title .icon{margin-left:0}
+.title strong{white-space:nowrap}
+.title .count{overflow:hidden;text-overflow:ellipsis}
+.app[lang=en] .catalog .summary{overflow-wrap:anywhere}
+.app[lang=en] .mini{white-space:nowrap}
+@media(max-width:380px){.list .title{gap:3px;padding-left:3px}.list .title strong{font-size:14px}}
 .list .title .count{font-size:12px;color:var(--dim);white-space:nowrap}
 .list .modes{margin:0;padding:3px 4px 12px}
 .library{width:100%;padding:0 4px;min-height:0;flex:none}
@@ -163,7 +170,7 @@ nav::-webkit-scrollbar{display:none}
     pin:'M6 3h12M8 3v7l-4 5v1h16v-1l-4-5V3M12 16v6',
     back:'M9 5l-6 6 6 6M4 11h11c4 0 6 2 6 6v2'
   };
-  const el=TRContent.build;
+  const el=TRContent.build, {t}=TRI18n;
   function icon(name){
     const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
     svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('d',paths[name]);svg.append(path);return svg;
@@ -176,33 +183,43 @@ nav::-webkit-scrollbar{display:none}
     const host=el('div');host.id='tr-reading-root';
     const shadow=host.attachShadow({mode:'open'});
     const app=el('div','','app'), aside=el('aside'), stage=el('div','','stage'), panes=el('div','','panes');
-    const title=el('div','','title'),count=el('span','','count words'),toggle=btn('icon','expand','展开问题列表');
-    title.append(el('strong','问答目录','words'),count,toggle);
-    const modes=el('div','','modes'),one=btn('mode','one','单条阅读'),pair=btn('mode','pair','双栏对照');
-    one.append(el('span','单条阅读','words'));pair.append(el('span','双栏对照','words'));modes.append(one,pair);
+    // Keep controls in place so a language change preserves focus, search and scroll.
+    const bindings=[];
+    const bind=(node,key,attr)=>{
+      bindings.push(()=>{if(attr)node.setAttribute(attr,t(key));else node.textContent=t(key)});
+      return node;
+    };
+    const words=(key,tag='span',cls='words')=>bind(el(tag,'',cls),key);
+    const control=(cls,ic,key)=>bind(btn(cls,ic,''),key,'aria-label');
+    const title=el('div','','title'),count=el('span','','count words'),toggle=btn('icon','expand','');
+    const language=control('language words',null,'switchLanguage');
+    bind(language,'languageButton');
+    title.append(words('questions','strong'),count,language,toggle);
+    const modes=el('div','','modes'),one=control('mode','one','one'),pair=control('mode','pair','pair');
+    one.append(words('one'));pair.append(words('pair'));modes.append(one,pair);
     const library=el('div','','library words'), find=el('label','','find'), search=el('input');
-    search.type='search';search.placeholder='搜索本对话的问题';search.autocomplete='off';search.spellcheck=false;
-    search.setAttribute('aria-label','搜索本对话的问题');find.append(icon('search'),search);
-    const catalog=el('div','','catalog'),summary=el('span','','summary'),fill=btn('mini','library','补齐目录'),more=btn('settings','more','目录设置');
-    fill.append('补齐目录');catalog.append(summary,fill,more);summary.setAttribute('aria-live','polite');
+    search.type='search';search.autocomplete='off';search.spellcheck=false;
+    bind(search,'search','placeholder');bind(search,'search','aria-label');find.append(icon('search'),search);
+    const catalog=el('div','','catalog'),summary=el('span','','summary'),fill=control('mini','library','more'),more=control('settings','more','settings');
+    fill.append(words('more'));catalog.append(summary,fill,more);summary.setAttribute('aria-live','polite');
     const sheet=el('div','','sheet'),prefs=el('div','','sheet'),confirm=el('div','','sheet');
-    const choice=(ic,label)=>{const b=btn('',ic,label);b.append(label);return b};
-    const earlier=choice('up','查看更早一段'),importer=choice('import','导入本对话的 JSON'),info=el('div','','explain');
+    const choice=(ic,key)=>{const b=control('',ic,key);b.append(words(key));return b};
+    const earlier=choice('up','earlier'),importer=choice('import','importer'),info=el('div','','explain');
     sheet.append(info,earlier,importer);
-    const remember=choice('memory','在本机记住此对话'),chapters=choice('book','按章节分组'),erase=choice('clear','清除本对话缓存'),detail=el('div','','explain');
+    const remember=choice('memory','remember'),chapters=choice('book','chapters'),erase=choice('clear','erase'),detail=el('div','','explain');
     erase.className='danger';prefs.append(remember,detail,chapters,el('hr'),erase);
-    const cancel=choice(null,'取消'),remove=choice(null,'确认清除'),bar=el('div','','confirm');
-    remove.className='danger';bar.append(cancel,remove);confirm.append(el('div','仅移除此扩展保存的目录、正文和阅读位置，原对话保持不变。','explain'),bar);
+    const cancel=choice(null,'cancel'),remove=choice(null,'confirm'),bar=el('div','','confirm');
+    remove.className='danger';bar.append(cancel,remove);confirm.append(words('confirmDetail','div','explain'),bar);
     sheet.hidden=prefs.hidden=confirm.hidden=true;
     library.append(find,catalog,sheet,prefs,confirm);
-    const empty=el('div','未找到匹配的问题','nomatch words');empty.hidden=true;
-    const nav=el('nav');nav.setAttribute('aria-label','按问题选择问答');aside.append(title,modes,library,empty,nav);
-    const swap=btn('swap','swap','交换左右两栏');
+    const empty=words('empty','div','nomatch words');empty.hidden=true;
+    const nav=bind(el('nav'),'nav','aria-label');aside.append(title,modes,library,empty,nav);
+    const swap=control('swap','swap','swap');
     const slots=[0,1].map(i=>{
       const root=el('section','','pane'),head=el('div','','head'),index=el('div','','index'),tools=el('div','','tools');
-      const home=btn('home','back','在原对话中查看这轮问答'),scroll=el('div','','scroll'),body=el('div','','prose');
+      const home=control('home','back','home'),scroll=el('div','','scroll'),body=el('div','','prose');
       scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.append(body);
-      const copy=btn('tools-extra','copy','复制缓存正文为 Markdown');copy.hidden=true;copy.append('复制正文');
+      const copy=control('tools-extra','copy','copyMarkdown');copy.hidden=true;copy.append(words('copyText','span',''));
       head.append(index,tools,copy,home);root.append(head,scroll);panes.append(root);
       return {root,index,tools,copy,home,scroll,body,key:null};
     });
@@ -211,8 +228,20 @@ nav::-webkit-scrollbar{display:none}
     tip.setAttribute('role','tooltip');status.setAttribute('role','status');
     app.append(stage,aside,tip,status);app.hidden=true;
     shadow.append(el('style',css),app);
-    let toastTimer;
-    function say(text){status.hidden=false;status.textContent=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>status.hidden=true,3000);}
+    let toastTimer,notice,details;
+    function localize(){
+      app.lang=TRI18n.language==='zh'?'zh-CN':'en';
+      language.lang=TRI18n.language==='zh'?'en':'zh-CN';
+      for(const update of bindings)update();
+      toggle.setAttribute('aria-label',t(app.classList.contains('list')?'collapse':'expand'));
+      count.title=t('countHint');
+      if(details)info.textContent=t(...details);
+      if(notice&&!status.hidden)status.textContent=t(...notice);
+      hide();
+    }
+    localize();
+    function explain(...args){details=args;info.textContent=t(...args)}
+    function say(...args){notice=args;status.hidden=false;status.textContent=t(...args);clearTimeout(toastTimer);toastTimer=setTimeout(()=>status.hidden=true,3000);}
     function hide(){tip.hidden=true;}
     function hint(b,text,below){
       if(!text){hide();return;}
@@ -224,7 +253,7 @@ nav::-webkit-scrollbar{display:none}
       tip.style.left=Math.max(4,Math.min(a.width-tip.offsetWidth-4,x-a.left))+'px';
       tip.style.top=Math.max(4,Math.min(a.height-tip.offsetHeight-4,y-a.top))+'px';
     }
-    return {host,app,aside,shadow,stage,nav,count,one,pair,toggle,slots,swap,say,hint,hide,status,
+    return {host,app,aside,language,localize,explain,shadow,stage,nav,count,one,pair,toggle,slots,swap,say,hint,hide,status,
       search,summary,fill,more,sheet,prefs,confirm,earlier,importer,info,remember,detail,chapters,erase,cancel,remove,empty};
   }
   return {create,icon,btn};

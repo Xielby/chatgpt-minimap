@@ -2,7 +2,7 @@
 
 **长对话里，想再看前面那条回答？** 在右侧短线上悬停就能预览提问。点一下回到原文，或把两条回答并排放，分别滚动、逐段对照。
 
-[下载 Chrome 安装包 v0.2.0](https://github.com/Xielby/chatgpt-minimap/releases/download/v0.2.0/ChatGPT-Minimap-0.2.0.zip) · [English](./README.md)
+[下载 Chrome 安装包 v0.2.0](https://github.com/Xielby/chatgpt-minimap/releases/download/v0.2.0/ChatGPT-Minimap-0.2.0.zip) · [English](./README.md) · [MIT 许可](./LICENSE)
 
 ![在示例对话中预览提问、开启单条阅读、搜索目录，再并排比较广度优先和深度优先搜索。](./chatgpt-minimap-zh.gif)
 
@@ -60,5 +60,9 @@
 
 
 运行 `python3 package.py` 可在 `dist/` 下生成安装包，需 Python 3.9 或更新版本。使用合成对话的自动化测试步骤见 [Development](./README.md#development)。
+
+## 许可证
+
+ChatGPT Minimap 采用 [MIT 许可证](./LICENSE)。Copyright © 2026 Xielby。KaTeX 和 markdown-it 保留各自的许可与版权声明。
 
 本项目是独立开发的浏览器扩展，与 OpenAI 无隶属关系。

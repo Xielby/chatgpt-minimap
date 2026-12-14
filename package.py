@@ -14,6 +14,7 @@ def build(output):
     files = {
         "manifest.json",
         "INSTALL.md",
+        "LICENSE",
         "KaTeX-LICENSE.txt",
         "markdown-it-LICENSE.txt",
         manifest["background"]["service_worker"],

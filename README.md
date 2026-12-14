@@ -2,7 +2,7 @@
 
 **Find a question you asked 50 messages ago.** Jump back to it, read one answer in focus, or pin it next to another answer for comparison.
 
-[Download v0.2.0 for Chrome](https://github.com/Xielby/chatgpt-minimap/releases/download/v0.2.0/ChatGPT-Minimap-0.2.0.zip) · [Installation](#installation) · [简体中文](./README.zh-CN.md)
+[Download v0.2.0 for Chrome](https://github.com/Xielby/chatgpt-minimap/releases/download/v0.2.0/ChatGPT-Minimap-0.2.0.zip) · [Installation](#installation) · [简体中文](./README.zh-CN.md) · [MIT License](./LICENSE)
 
 ![Hover over the minimap to preview questions, search a sample chat, and compare breadth-first and depth-first search side by side.](./chatgpt-minimap.gif)
 
@@ -51,7 +51,7 @@ By default, a bounded per-tab cache can restore indexed messages after a refresh
 
 The root contains the unpacked Manifest V3 extension. The outline and reader live in `model.js`, `reader.js` and `view.js`. See `content.js` for live answers, `archive.js` for imports, and `history.js` and `action.js` for storage.
 
-Build the small installation ZIP with Python 3.9 or newer. It includes the manifest, runtime files, installation instructions and dependency notices.
+Build the small installation ZIP with Python 3.9 or newer. It includes the manifest, runtime files, installation instructions, the MIT license and dependency notices.
 
 ```sh
 python3 package.py
@@ -64,6 +64,10 @@ npm install --no-save --no-package-lock playwright@1.66.0
 npx playwright install chromium
 node history.test.cjs
 ```
+
+## License
+
+ChatGPT Minimap is released under the [MIT License](./LICENSE). Copyright © 2026 Xielby.
 
 Bundled libraries include [KaTeX](./KaTeX-LICENSE.txt) and [markdown-it](./markdown-it-LICENSE.txt). Each retains its MIT notice.
 
